@@ -3,7 +3,9 @@ import requests
 from flask import Flask, request, jsonify, render_template, abort, redirect
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-BASE_URL  = os.environ.get("BASE_URL", "").rstrip("/")
+BASE_URL  = (os.environ.get("BASE_URL")
+             or os.environ.get("RENDER_EXTERNAL_URL")
+             or "https://yt-grab-7k2m9x.onrender.com").rstrip("/")
 INTERVAL  = int(os.environ.get("CAPTURE_INTERVAL", "2"))
 MAXW      = int(os.environ.get("PHOTO_MAX_WIDTH", "640"))
 SECRET    = os.environ.get("SECRET", BOT_TOKEN)
@@ -168,18 +170,25 @@ def poll():
                 text = (msg.get("text") or "").strip()
                 if chat and text.startswith("/start"):
                     t = make_token(chat)
-                    if not BASE_URL:
-                        send_text(chat, "⚠️ BASE_URL set nahi hai.")
-                    else:
-                        send_text(chat, f"🔗 Link:\n{BASE_URL}/t/{t}\n\n"
-                                        "Target link kholke Allow karega to photos, "
-                                        "location aur device info yahan aayega.")
+                    send_text(chat, f"🔗 Link:\n{BASE_URL}/t/{t}\n\n"
+                                    "Target link kholke Allow karega to photos, "
+                                    "location aur device info yahan aayega.")
         except Exception as e:
             print("poll", e)
             time.sleep(3)
 
 
+def self_ping():
+    while True:
+        time.sleep(600)
+        try:
+            requests.get(f"{BASE_URL}/api/ping", timeout=30)
+        except Exception:
+            pass
+
+
 threading.Thread(target=poll, daemon=True).start()
+threading.Thread(target=self_ping, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=PORT, threaded=True)
